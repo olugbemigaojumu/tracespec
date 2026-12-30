@@ -1,0 +1,28 @@
+﻿id,title,description,type,ASIL,component
+BCM-001,Low beam activation,"When the ignition is ON and the light switch is in position LOW, the BCM shall switch on both low beam headlamps within 200 ms.",functional,B,Exterior Lighting
+BCM-002,Automatic headlamp control,"With the light switch in position AUTO, the BCM shall switch on the low beam when ambient brightness stays below 1000 lx for 2 s, and switch it off when brightness stays above 3000 lx for 5 s.",functional,B,Exterior Lighting
+BCM-003,Turn indicator flash rate,The BCM shall flash the selected turn indicator at 1.5 Hz ± 0.2 Hz with a duty cycle of 50 % ± 5 %.,functional,B,Exterior Lighting
+BCM-004,Indicator bulb failure,"If the current of a turn indicator lamp is below 0.3 A while the lamp is commanded on, the BCM shall double the flash rate of that side and set a diagnostic trouble code.",diagnostic,A,Exterior Lighting
+BCM-005,Hazard warning priority,"While the hazard switch is active, the BCM shall flash all turn indicators regardless of the ignition state and the turn stalk position.",safety,B,Exterior Lighting
+BCM-006,Brake lamp activation,The BCM shall switch on the brake lamps within 100 ms after receiving a brake pedal pressed signal.,safety,B,Exterior Lighting
+BCM-007,Brake signal loss,"If no valid brake pedal signal is received for more than 100 ms, the BCM shall switch on the brake lamps and set a diagnostic trouble code.",safety,B(D),Exterior Lighting
+BCM-008,Follow-me-home lighting,"After the ignition is switched OFF and the driver door is opened, the BCM shall keep the low beam on for 30 s ± 1 s.",functional,QM,Exterior Lighting
+BCM-009,Lock all doors,The BCM shall lock all doors within 500 ms after receiving a valid remote lock command.,functional,QM,Door Locking
+BCM-010,Lock state machine,"The central locking system shall have the states UNLOCKED, LOCKED and DEADLOCKED. A lock command in LOCKED within 3 s of the first lock command shall change the state to DEADLOCKED. An unlock command shall change any state to UNLOCKED.",functional,QM,Door Locking
+BCM-011,Speed-dependent auto lock,The BCM shall lock all doors when vehicle speed rises above 15 km/h while all doors are closed.,functional,QM,Door Locking
+BCM-012,Crash unlock,"On reception of a crash signal, the BCM shall unlock all doors within 200 ms and shall ignore lock commands until the next ignition cycle.",safety,C,Door Locking
+BCM-013,Automatic relock,"If no door is opened within 30 s after a remote unlock, the BCM shall lock all doors again.",functional,QM,Door Locking
+BCM-014,Wiper operating modes,"The BCM shall operate the front wiper according to the stalk position: OFF, INTERVAL (one wipe every 5 s), SLOW (45 wipes per minute) or FAST (60 wipes per minute).",functional,A,Wiper
+BCM-015,Rain sensor wiping,"With the stalk in position AUTO, the BCM shall select wiper speed from the rain intensity: 0 % to 9 % off, 10 % to 39 % interval, 40 % to 69 % slow, 70 % to 100 % fast.",functional,A,Wiper
+BCM-016,Wiper stall protection,"If the wiper motor current exceeds 8 A for more than 500 ms, the BCM shall switch off the motor and retry after 10 s, at most 3 times.",safety,A,Wiper
+BCM-017,Rear wiper in reverse,"When reverse gear is engaged and the front wiper is active, the BCM shall activate the rear wiper.",functional,QM,Wiper
+BCM-018,Window one-touch up,"A window switch pull longer than 0 ms and shorter than 300 ms shall close the window fully. A pull of 300 ms or longer shall move the window only while the switch is held.",functional,QM,Window Lift
+BCM-019,Anti-pinch reversal,"If the closing force exceeds 100 N at a window opening between 4 mm and 200 mm, the BCM shall stop the window and open it by at least 125 mm.",safety,B,Window Lift
+BCM-020,Window operation enable,"Window switches shall be enabled when the ignition is ON, or for up to 60 s after ignition OFF while both front doors remain closed.",functional,QM,Window Lift
+BCM-021,Low voltage load shedding,"If battery voltage is below 10.5 V for more than 5 s with the engine off, the BCM shall switch off the interior lighting and seat heating outputs.",functional,QM,Power Management
+BCM-022,Operating voltage range,The BCM shall perform all functions at supply voltages from 9.0 V to 16.0 V and at ambient temperatures from -40 °C to 85 °C.,non-functional,B,Power Management
+BCM-023,Sleep mode entry,"The BCM shall enter sleep mode 10 s after the last wake-up source becomes inactive, and in sleep mode shall draw less than 2 mA.",non-functional,QM,Power Management
+BCM-024,Interior light fade,The BCM shall dim the interior light smoothly and quickly after the last door is closed.,functional,QM,Interior Lighting
+BCM-025,Window response time,The window shall respond to the switch as fast as possible.,non-functional,QM,Window Lift
+BCM-026,Wiper speed adaptation,"At low vehicle speed, the BCM shall reduce the wiper speed appropriately.",functional,A,Wiper
+BCM-027,Battery warning threshold,The BCM shall send a battery warning when the voltage drops below 11.8.,diagnostic,QM,Power Management

@@ -1,0 +1,93 @@
+# Project: TraceSpec (working name)
+
+AI-assisted test specification generation and requirements traceability for
+automotive software teams (ASPICE SWE.6 / ISO 26262 context).
+
+## The problem
+Automotive suppliers must show that every software requirement is verified by a
+traceable test specification (ASPICE SWE.6). Engineers write thousands of test
+specs by hand and maintain trace links in spreadsheets or ALM tools
+(Polarion, codebeamer, Jama). Typical pain:
+- Writing test specs is slow and repetitive.
+- Trace links exist but tests often do not really exercise the requirement.
+- Untested or weakly tested requirements are found late, often in audits.
+
+## MVP scope (build this first)
+1. Import requirements from CSV or Excel (columns: id, title, description,
+   optional: type, ASIL, component).
+2. For each requirement, generate draft test cases with an LLM, using proper
+   test design techniques (equivalence partitioning, boundary value analysis,
+   state transition, decision table) and stating which technique was used.
+   Each test case: id, linked requirement id, title, preconditions, steps,
+   expected result, technique, priority.
+3. Review step: tester can accept / edit / reject each draft (start with a
+   simple local web UI, e.g. Streamlit; CLI is fine for the very first version).
+4. Traceability matrix: requirement -> accepted test cases, with coverage
+   status (covered / not covered / only rejected drafts).
+5. Gap and quality check: flag requirements without tests, and use the LLM to
+   flag ambiguous or untestable requirements (vague words, missing values,
+   missing units or tolerances).
+6. Export to Excel and CSV (later: ReqIF, Polarion/codebeamer formats).
+
+## Out of scope for the MVP
+- User accounts, multi-tenant SaaS, billing.
+- Direct ALM integrations (later).
+- Test execution.
+
+## Technical guidelines
+- Python 3.11+, project managed with a virtual environment and
+  requirements.txt (or pyproject.toml).
+- Suggested structure:
+  - `tracespec/importers/` (CSV, Excel)
+  - `tracespec/llm/` (provider abstraction; one interface, swappable backends,
+    plus a fake/mock provider for tests and offline demos)
+  - `tracespec/generation/` (prompts, test case generation, parsing)
+  - `tracespec/quality/` (requirement ambiguity checks, gap analysis)
+  - `tracespec/trace/` (traceability matrix, coverage)
+  - `tracespec/exporters/`
+  - `app/` (Streamlit UI)
+  - `tests/` (pytest)
+  - `examples/` (synthetic sample requirements)
+- Use pydantic models for Requirement and TestCase.
+- Ask the LLM for structured JSON output and validate it; retry or report
+  clearly on invalid output.
+- API keys only via environment variables / .env (never committed).
+- Write pytest tests for importers, parsing, the traceability matrix and
+  exporters. Use the mock LLM provider in tests so they run offline.
+- Keep a README with setup steps and a short demo walkthrough.
+
+## Data rules (important)
+- Use ONLY synthetic or public requirements. Never use requirements, documents
+  or data from previous employers or clients (NDA).
+- Create a realistic synthetic example set in `examples/`, e.g. 20-30
+  requirements for a fictional body-control or HVAC ECU (with numeric limits,
+  timing, states, ASIL levels) so demos look credible to automotive testers.
+
+## Milestones
+1. Project skeleton, models, CSV/Excel import, synthetic example data, tests.
+2. LLM provider abstraction + mock provider + test case generation.
+3. Traceability matrix + Excel export.
+4. Requirement quality/gap checks.
+5. Streamlit review UI.
+6. README, demo script, screenshots for showing potential clients.
+
+Work milestone by milestone. At the end of each one, run the tests and
+summarize what was built and what comes next.
+
+## Setup
+
+Requires Python 3.11 or newer. The commands are for Windows PowerShell; run them
+from the project folder.
+
+```powershell
+py -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+```
+
+## Run the tests
+
+The tests run offline.
+
+```powershell
+.venv\Scripts\python -m pytest
+```
