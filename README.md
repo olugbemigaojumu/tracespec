@@ -146,3 +146,20 @@ With a language model configured, start with a few requirements:
   could not start.
 
 The results are drafts. A tester must review them before use.
+
+### Number findings
+
+Language models sometimes invent limits or garble numbers. TraceSpec compares
+every number in a draft with its requirement and lists what it finds under
+`number_findings` in the result file. It never changes a draft.
+
+| Kind | Meaning | Counted as "to check" |
+|---|---|---|
+| `not_in_requirement` | The value is not in the requirement: `0.5 s` for "as fast as possible" | Yes |
+| `different_unit` | The number is there, but with another unit or none | Yes |
+| `test_point` | One step beside a limit: `101 N` for 100 N | No |
+
+Some flagged values are correct, such as `0.5 s` for 500 ms or a value in the
+middle of a range. **No finding does not mean that a draft is correct**: the
+check cannot see swapped limits, contradictions, invented names or numbers
+written as words.

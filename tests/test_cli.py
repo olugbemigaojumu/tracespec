@@ -1,14 +1,17 @@
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
 from tracespec import cli
+from tracespec.generation.number_check import FindingKind
 from tracespec.generation.results import GenerationResult, save_result
 from tracespec.llm import ProviderError, config
 
-EXAMPLES = Path(__file__).parent.parent / "examples" / "bcm_requirements.csv"
+ROOT = Path(__file__).parent.parent
+EXAMPLES = ROOT / "examples" / "bcm_requirements.csv"
 
 
 @pytest.fixture(autouse=True)
@@ -207,3 +210,76 @@ def test_failed_write_keeps_the_old_file_and_cleans_up(tmp_path, monkeypatch):
         save_result(result, path)
     assert path.read_text() == "old"
     assert list(tmp_path.iterdir()) == [path]
+
+
+# Number findings
+
+
+def test_drafts_with_unsupported_numbers_are_counted_and_kept(
+    write_csv, out, capsys, use_provider, scripted_provider, make_answer
+):
+    file = write_csv("id,title,description\nR1,Fuse,Off above 100 N\nR2,Lamp,On\n")
+    provider = use_provider(
+        scripted_provider(
+            [
+                make_answer(
+                    {"expected_result": "Off within 7 s"},
+                    {"expected_result": "Off at 101 N"},
+                    {"expected_result": "Off"},
+                ),
+                make_answer({"expected_result": "On after 3 s"}, {"expected_result": "On"}),
+            ]
+        )
+    )
+
+    assert run(file, out) == 0
+
+    assert len(provider.requests) == 2  # the model is not asked again
+    result = read(out)
+    assert result["test_cases"][0]["expected_result"] == "Off within 7 s"
+    assert [
+        (f["test_case_id"], f["value"], f["kind"]) for f in result["number_findings"]
+    ] == [
+        ("TC-R1-01", "7 s", "not_in_requirement"),
+        ("TC-R1-02", "101 N", "test_point"),
+        ("TC-R2-01", "3 s", "not_in_requirement"),
+    ]
+    output = capsys.readouterr().out
+    assert "R1: 3 drafts, 1 to check" in output
+    assert "5 drafts for 2 of 2 requirements" in output
+    assert "Drafts to check: 2." in output
+
+
+def test_only_test_points_need_no_check(
+    write_csv, out, capsys, use_provider, scripted_provider, make_answer
+):
+    file = write_csv("id,title,description\nR1,Fuse,Off above 100 N\n")
+    use_provider(scripted_provider([make_answer({"expected_result": "Off at 101 N"})]))
+
+    assert run(file, out) == 0
+    assert "to check" not in capsys.readouterr().out
+    assert len(read(out)["number_findings"]) == 1
+
+
+def test_findings_survive_saving_and_older_files_still_load(two_requirements, out):
+    run(two_requirements, out, "--provider", "mock")
+    data = read(out)
+    finding = {
+        "test_case_id": "TC-R1-01",
+        "value": "7 s",
+        "kind": "not_in_requirement",
+        "message": "m",
+    }
+    result = GenerationResult.model_validate(data | {"number_findings": [finding]})
+    save_result(result, out)
+    assert GenerationResult.model_validate_json(out.read_bytes()) == result
+
+    del data["number_findings"]
+    assert GenerationResult.model_validate(data).number_findings == []
+
+
+def test_documented_finding_kinds_match_the_code():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    section = readme.split("### Number findings")[1]
+
+    assert set(re.findall(r"^\| `(\w+)` \|", section, re.MULTILINE)) == set(FindingKind)

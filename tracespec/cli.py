@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from tracespec.generation import generate
+from tracespec.generation.number_check import check_numbers
 from tracespec.generation.results import Failure, GenerationResult, save_result
 from tracespec.importers import ImportFailed, load_requirements
 from tracespec.llm import ConfigError, LLMProvider, create_provider, read_settings
@@ -106,6 +107,8 @@ def _run(
         raise CannotStart(f"cannot write {args.out}: {error}") from None
 
     total = len(requirements)
+    requirement_by_id = {r.id: r for r in requirements}
+    drafts_to_check = 0
     print(f"Provider: {provider.name}, model: {provider.model}")
     print(f"Requirements are sent to: {provider.address}")
 
@@ -115,6 +118,17 @@ def _run(
                 result.test_cases.extend(outcome.test_cases)
                 del failures[outcome.requirement_id]
                 status = f"{len(outcome.test_cases)} drafts"
+
+                requirement = requirement_by_id[outcome.requirement_id]
+                to_check = 0
+                for test_case in outcome.test_cases:
+                    findings = check_numbers(requirement, test_case)
+                    result.number_findings.extend(findings)
+                    if any(finding.is_warning for finding in findings):
+                        to_check += 1
+                if to_check:
+                    status += f", {to_check} to check"
+                drafts_to_check += to_check
             else:
                 failures[outcome.requirement_id] = outcome.error
                 status = f"FAILED: {outcome.error}"
@@ -130,6 +144,11 @@ def _run(
         f"{len(result.test_cases)} drafts for {total - len(failures)} of {total} "
         f"requirements, {len(failures)} failed. Saved to {args.out}"
     )
+    if drafts_to_check:
+        print(
+            f"Drafts to check: {drafts_to_check}. They contain numbers that the "
+            "requirement does not support; see number_findings in the file."
+        )
     return SOME_FAILED if failures else ALL_SUCCEEDED
 
 

@@ -1,4 +1,4 @@
-"""The result file: drafts and failures of one generation run."""
+"""The result file: drafts, findings and failures of one generation run."""
 
 import os
 from datetime import datetime
@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from tracespec.generation.number_check import NumberFinding
 from tracespec.models import TestCase
 
 
@@ -20,6 +21,8 @@ class GenerationResult(BaseModel):
     model: str
     created_at: datetime
     test_cases: list[TestCase] = []
+    # Empty by default, so that files from earlier versions still load.
+    number_findings: list[NumberFinding] = []
     failures: list[Failure] = []
 
 
