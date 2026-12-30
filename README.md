@@ -1,4 +1,4 @@
-# Project: TraceSpec (working name)
+# Project: TraceSpec
 
 AI-assisted test specification generation and requirements traceability for
 automotive software teams (ASPICE SWE.6 / ISO 26262 context).
