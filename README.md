@@ -91,3 +91,58 @@ The tests run offline.
 ```powershell
 .venv\Scripts\python -m pytest
 ```
+
+## Choose a language model
+
+TraceSpec sends requirement text only to the server you configure. There is no
+default. Copy `.env.example` to `.env` and edit it, or set the same names as
+environment variables, which take precedence.
+
+| Setting | Meaning |
+|---|---|
+| `TRACESPEC_PROVIDER` | `mock` (offline placeholders) or `openai` (any OpenAI-compatible server) |
+| `TRACESPEC_BASE_URL` | Server address, usually ending in `/v1` |
+| `TRACESPEC_MODEL` | Model name as the server knows it |
+| `TRACESPEC_API_KEY` | API key; leave empty for a local server |
+
+Local model with [Ollama](https://ollama.com), so nothing leaves your machine:
+
+```
+TRACESPEC_PROVIDER=openai
+TRACESPEC_BASE_URL=http://localhost:11434/v1
+TRACESPEC_MODEL=<a model you have pulled>
+```
+
+Hosted API, which receives your requirement text and may charge for it:
+
+```
+TRACESPEC_PROVIDER=openai
+TRACESPEC_BASE_URL=https://api.openai.com/v1
+TRACESPEC_MODEL=<model name>
+TRACESPEC_API_KEY=<your key>
+```
+
+Use a hosted API only with requirements you are allowed to share.
+
+## Generate draft test cases
+
+Try it offline with placeholder drafts:
+
+```powershell
+.venv\Scripts\tracespec generate examples/bcm_requirements.csv --out output/mock.json --provider mock
+```
+
+With a language model configured, start with a few requirements:
+
+```powershell
+.venv\Scripts\tracespec generate examples/bcm_requirements.csv --out output/drafts.json --only BCM-001 --only BCM-002
+```
+
+- Leave out `--only` to process the whole file.
+- An existing result file is kept unless you add `--force`.
+- The result file lists the drafts and every requirement that failed, with the
+  reason. It is saved after each requirement, so Ctrl+C keeps finished drafts.
+- Exit code: 0 if all succeeded, 1 if any requirement failed, 2 if generation
+  could not start.
+
+The results are drafts. A tester must review them before use.

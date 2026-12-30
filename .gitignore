@@ -15,3 +15,6 @@ dist/
 
 # Personal notes, not for sharing
 PRIVATE_NOTES.md
+
+# Generated results
+output/
