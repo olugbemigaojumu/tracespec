@@ -4,7 +4,7 @@ import pytest
 
 from tracespec.generation import generate
 from tracespec.generation.parsing import InvalidResponse, parse_test_cases
-from tracespec.generation.prompts import build_messages
+from tracespec.generation.prompts import EXAMPLE_ANSWER, build_messages
 from tracespec.llm import ProviderError
 from tracespec.models import Requirement, Technique
 
@@ -37,6 +37,14 @@ def test_request_contains_requirement_and_instructions():
         assert technique in system
     assert "Never invent limits" in system
     assert "TBD" in system
+
+
+def test_example_in_the_prompt_is_a_valid_answer_without_invented_values():
+    test_cases = parse_test_cases(EXAMPLE_ANSWER, "EXAMPLE")
+
+    assert len(test_cases) == 2
+    assert "TBD" in test_cases[0].expected_result
+    assert not any(character.isdigit() for character in EXAMPLE_ANSWER)
 
 
 # Parsing
