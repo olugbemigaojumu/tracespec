@@ -163,3 +163,43 @@ Some flagged values are correct, such as `0.5 s` for 500 ms or a value in the
 middle of a range. **No finding does not mean that a draft is correct**: the
 check cannot see swapped limits, contradictions, invented names or numbers
 written as words.
+
+## Review drafts and create the traceability matrix
+
+1. Write the drafts to an Excel workbook:
+
+   ```powershell
+   .venv\Scripts\tracespec export output/mock.json --requirements examples/bcm_requirements.csv --out output/review.xlsx
+   ```
+
+2. Open `output/review.xlsx` in Excel. Set the status of each row to `accepted`
+   or `rejected`. You can correct any text, add steps on a new line, and add
+   your own test cases in new rows. Save the file.
+
+3. Create the matrix:
+
+   ```powershell
+   .venv\Scripts\tracespec matrix output/review.xlsx --requirements examples/bcm_requirements.csv --out output/matrix.xlsx
+   ```
+
+The matrix workbook has a summary, one row per requirement, and the accepted
+test cases. A requirement is:
+
+| Coverage | Meaning |
+|---|---|
+| covered | At least one test case is accepted |
+| awaiting review | None is accepted yet, and at least one is still `draft` |
+| only rejected | Every test case was rejected |
+| not covered | There is no test case |
+
+Good to know:
+
+- Changes to the requirement title or description in the review workbook are
+  ignored. The requirements file is the source.
+- An accepted test case that contains `TBD` counts as covered, but the matrix
+  names it, because it cannot be run yet.
+- If a requirement changes after its test cases were accepted, it still shows as
+  covered. Review its test cases again.
+- Generate all drafts before you export. New drafts cannot be added to a review
+  that has begun.
+- `--force` replaces an existing workbook, including your review decisions.

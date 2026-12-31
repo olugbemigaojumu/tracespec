@@ -35,7 +35,9 @@ def two_requirements(write_csv):
 @pytest.fixture
 def use_provider(monkeypatch):
     def use(provider):
-        monkeypatch.setattr(cli, "create_provider", lambda settings, name: provider)
+        monkeypatch.setattr(
+            cli.generate, "create_provider", lambda settings, name: provider
+        )
         return provider
 
     return use

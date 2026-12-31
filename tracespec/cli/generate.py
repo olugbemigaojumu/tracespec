@@ -1,45 +1,25 @@
-"""The `tracespec` command."""
+"""`tracespec generate`: create draft test cases from requirements."""
 
 import argparse
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from tracespec.cli.common import (
+    ALL_SUCCEEDED,
+    SOME_FAILED,
+    CannotStart,
+    check_output,
+    read_requirements,
+)
 from tracespec.generation import generate
 from tracespec.generation.number_check import check_numbers
 from tracespec.generation.results import Failure, GenerationResult, save_result
-from tracespec.importers import ImportFailed, load_requirements
-from tracespec.llm import ConfigError, LLMProvider, create_provider, read_settings
+from tracespec.llm import LLMProvider, create_provider, read_settings
 from tracespec.models import Requirement
 
-ALL_SUCCEEDED = 0
-SOME_FAILED = 1
-CANNOT_START = 2
 
-
-class CannotStart(Exception):
-    """Something is wrong before the first request; nothing has been sent."""
-
-
-def main(argv: list[str] | None = None) -> int:
-    # Requirements may contain characters an older Windows console cannot show.
-    # Print a "?" for those instead of crashing.
-    for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="replace")
-
-    args = _parse_arguments(argv)
-    try:
-        requirements, provider = _prepare(args)
-        return _run(args, requirements, provider)
-    except (CannotStart, ConfigError, ImportFailed) as error:
-        print(error, file=sys.stderr)
-        return CANNOT_START
-
-
-def _parse_arguments(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="tracespec")
-    commands = parser.add_subparsers(required=True, metavar="command")
-
+def add_command(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "generate", help="generate draft test cases from a requirements file"
     )
@@ -55,23 +35,18 @@ def _parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     command.add_argument(
         "--force", action="store_true", help="overwrite an existing result file"
     )
-    return parser.parse_args(argv)
+    command.set_defaults(run=run)
+
+
+def run(args: argparse.Namespace) -> int:
+    requirements, provider = _prepare(args)
+    return _generate(args, requirements, provider)
 
 
 def _prepare(args: argparse.Namespace) -> tuple[list[Requirement], LLMProvider]:
     """Do every check that is possible before the first request."""
-    if args.out.exists():
-        if not args.force:
-            raise CannotStart(f"{args.out} already exists; use --force to overwrite it")
-        # Even --force must never destroy the requirements themselves.
-        if args.file.exists() and args.out.samefile(args.file):
-            raise CannotStart("--out must not be the requirements file")
-
-    imported = load_requirements(args.file)
-    for warning in imported.warnings:
-        print(f"Warning: {warning}", file=sys.stderr)
-
-    requirements = imported.requirements
+    check_output(args.out, args.force, inputs=[args.file])
+    requirements = read_requirements(args.file)
     if args.only:
         unknown = set(args.only) - {r.id for r in requirements}
         if unknown:
@@ -81,7 +56,7 @@ def _prepare(args: argparse.Namespace) -> tuple[list[Requirement], LLMProvider]:
     return requirements, create_provider(read_settings(), args.provider)
 
 
-def _run(
+def _generate(
     args: argparse.Namespace, requirements: list[Requirement], provider: LLMProvider
 ) -> int:
     result = GenerationResult(
@@ -150,7 +125,3 @@ def _run(
             "requirement does not support; see number_findings in the file."
         )
     return SOME_FAILED if failures else ALL_SUCCEEDED
-
-
-if __name__ == "__main__":
-    sys.exit(main())
