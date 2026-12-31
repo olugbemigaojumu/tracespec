@@ -24,10 +24,15 @@ class ExcelError(Exception):
     """An Excel file cannot be read or written."""
 
 
+def clean_text(text: str) -> str:
+    """Return the text as an Excel cell can hold it."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    return _CONTROL_CHARACTERS.sub("", text)
+
+
 def write_text(cell: Cell, text: str) -> None:
     """Put text into a cell so that Excel never treats it as a formula."""
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = _CONTROL_CHARACTERS.sub("", text)
+    text = clean_text(text)
     if len(text) > MAX_CELL_LENGTH:
         # openpyxl would cut the text off without saying so.
         raise ExcelError(

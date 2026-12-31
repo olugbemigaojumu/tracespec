@@ -3,11 +3,12 @@ from datetime import datetime, timezone
 import pytest
 
 from tracespec.models import Requirement, TestCase
-from tracespec.review import ReviewedTestCase, ReviewStatus
+from tracespec.review import RequirementText, ReviewedTestCase, ReviewStatus
 from tracespec.trace import Coverage, build_matrix
 from tracespec.trace.matrix_workbook import build_matrix_workbook
 
 A, D, R = ReviewStatus.ACCEPTED, ReviewStatus.DRAFT, ReviewStatus.REJECTED
+OLD = "accepted for the old text"
 
 
 def reviewed(requirement_id, status, number=1, **changes):
@@ -126,7 +127,9 @@ def test_matrix_sheet_lists_every_requirement_in_order():
         "Component": None,
         "Coverage": "covered",
         "Accepted test cases": "TC-R2-01\nTC-R2-02",
+        "Outdated test cases": None,
         "Accepted": 2,
+        "Outdated": 0,
         "Undecided": 1,
         "Rejected": 0,
         "Contains TBD": None,
@@ -142,3 +145,63 @@ def test_only_accepted_test_cases_are_delivered():
 
     assert [(r["Test case ID"], r["Requirement ID"]) for r in rows] == [("TC-R1-02", "R1")]
     assert rows[0]["Steps"] == "1. Step"
+
+
+# Changed requirements
+
+
+def reviewed_text(requirement_id, status, number, text="Text"):
+    """Like reviewed(), with the requirement text that the reviewer saw."""
+    item = reviewed(requirement_id, status, number)
+    item.requirement_text = RequirementText(f"Title {requirement_id[1:]}", text, "B")
+    return item
+
+
+@pytest.mark.parametrize(
+    ("statuses", "coverage"),
+    [
+        ([OLD], Coverage.OUTDATED),
+        ([OLD, D, R], Coverage.OUTDATED),
+        ([OLD, A], Coverage.COVERED),
+        ([D, R], Coverage.AWAITING_REVIEW),
+    ],
+)
+def test_rank_of_outdated(statuses, coverage):
+    test_cases = [
+        reviewed_text("R1", A, n, "Old text") if s == OLD else reviewed_text("R1", s, n)
+        for n, s in enumerate(statuses, start=1)
+    ]
+
+    assert build_matrix(requirements(1), test_cases).rows[0].coverage is coverage
+
+
+def test_outdated_test_cases_are_shown_but_not_counted_or_delivered():
+    matrix = build_matrix(
+        requirements(2),
+        [
+            reviewed_text("R1", A, 1, "Old text"),
+            reviewed_text("R2", A, 1),
+            reviewed_text("R2", A, 2, "Old text"),
+        ],
+    )
+
+    assert matrix.percent_covered == 50
+    workbook = workbook_of(matrix)
+    first, second = rows_of(workbook["Traceability"])
+    assert (first["Coverage"], first["Accepted"], first["Outdated"]) == ("outdated", 0, 1)
+    assert first["Outdated test cases"] == "TC-R1-01"
+    assert (second["Coverage"], second["Accepted"], second["Outdated"]) == ("covered", 1, 1)
+    assert [r["Test case ID"] for r in rows_of(workbook["Test cases"])] == ["TC-R2-01"]
+    summary = dict(workbook["Summary"].iter_rows(values_only=True))
+    assert summary["Outdated"] == 1
+    assert "TC-R1-01\nTC-R2-02" in summary.values()
+
+
+def test_unchecked_test_case_counts_and_is_named():
+    matrix = build_matrix(requirements(1), [reviewed("R1", A)])
+
+    assert matrix.rows[0].coverage is Coverage.COVERED
+    summary = dict(workbook_of(matrix)["Summary"].iter_rows(values_only=True))
+    assert (
+        summary["Accepted test cases not checked for changed requirements"] == "TC-R1-01"
+    )

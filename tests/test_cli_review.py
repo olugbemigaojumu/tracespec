@@ -136,3 +136,110 @@ def test_input_files_are_never_overwritten(review, requirements):
         before = path.read_bytes()
         assert run("matrix", review, requirements, path, "--force") == 2
         assert path.read_bytes() == before
+
+
+# Changed requirements
+
+
+@pytest.fixture
+def new_requirements(write_csv):
+    """R1 has a new limit, R3 is gone and R4 is new."""
+    text = CSV.replace("100 N", "90 N").replace("R3,Horn,Loud", "R4,Seat,Warm")
+    return write_csv(text, name="new.csv")
+
+
+def test_matrix_shows_outdated_tests(review, new_requirements, tmp_path, capsys):
+    set_cells(review, "Status", ["accepted", "rejected", "accepted"])
+
+    assert run("matrix", review, new_requirements, tmp_path / "matrix.xlsx") == 0
+
+    output = capsys.readouterr().out
+    assert "33 % of 3 requirements covered" in output
+    assert "outdated: 1 (R1)" in output
+    assert "earlier version of the requirement: TC-R1-01\n" in output
+    assert "Use tracespec update" in output
+
+
+def test_matrix_names_unchecked_tests(review, requirements, tmp_path, capsys):
+    set_cells(review, "Status", ["accepted", "accepted", "accepted"])
+    set_cells(review, "Requirement description", [None, None])
+
+    assert run("matrix", review, requirements, tmp_path / "matrix.xlsx") == 0
+
+    output = capsys.readouterr().out
+    assert "no requirement text in the review: TC-R1-01, TC-R1-02\n" in output
+    assert "Use tracespec update" not in output
+
+
+def test_matrix_warns_about_a_workbook_without_asil(review, requirements, tmp_path, capsys):
+    workbook = load_workbook(review)
+    workbook.active.delete_cols(list(COLUMNS).index("Requirement ASIL") + 1)
+    workbook.save(review)
+
+    assert run("matrix", review, requirements, tmp_path / "matrix.xlsx") == 0
+    assert "a changed ASIL cannot be found" in capsys.readouterr().err
+
+
+def test_update_then_matrix(review, new_requirements, tmp_path, capsys):
+    set_cells(review, "Status", ["accepted", "rejected", "accepted"])
+    before = review.read_bytes()
+    updated = tmp_path / "review-2.xlsx"
+
+    assert run("update", review, new_requirements, updated) == 0
+
+    output = capsys.readouterr().out
+    assert "Changed requirements: R1\n" in output
+    assert "need a new decision: 2" in output
+    assert "without test cases in this review: R4" in output
+    assert review.read_bytes() == before
+
+    set_cells(updated, "Status", ["accepted"])
+    assert run("matrix", updated, new_requirements, tmp_path / "matrix.xlsx") == 0
+    assert "covered: 2\n" in capsys.readouterr().out
+
+
+def test_update_names_removed_requirements(review, write_csv, tmp_path, capsys):
+    only_r2 = write_csv("id,title,description\nR2,Lamp,On\n", name="less.csv")
+
+    assert run("update", review, only_r2, tmp_path / "new.xlsx") == 0
+    assert "TC-R1-02, unknown requirement R1" in capsys.readouterr().out
+
+
+def test_nothing_to_update(review, requirements, tmp_path, capsys):
+    set_cells(review, "Status", ["accepted", "rejected"])
+    updated = tmp_path / "new.xlsx"
+
+    assert run("update", review, requirements, updated) == 0
+    assert "No requirement has changed." in capsys.readouterr().out
+    status = list(COLUMNS).index("Status") + 1
+    sheet = load_workbook(updated).active
+    assert [sheet.cell(r, status).value for r in (2, 3, 4)] == ["accepted", "rejected", "draft"]
+
+
+def test_update_never_overwrites_the_original(review, new_requirements):
+    before = review.read_bytes()
+
+    assert run("update", review, new_requirements, review, "--force") == 2
+    assert review.read_bytes() == before
+
+
+def test_update_keeps_another_existing_file_unless_forced(review, requirements, tmp_path):
+    out = tmp_path / "other.xlsx"
+    out.write_bytes(b"old")
+
+    assert run("update", review, requirements, out) == 2
+    assert out.read_bytes() == b"old"
+    assert run("update", review, requirements, out, "--force") == 0
+
+
+def test_update_stops_on_an_invalid_review(review, requirements, tmp_path, capsys):
+    set_cells(review, "Status", ["ok"])
+
+    assert run("update", review, requirements, tmp_path / "new.xlsx") == 2
+    assert "unknown status 'ok'" in capsys.readouterr().err
+    assert not (tmp_path / "new.xlsx").exists()
+
+
+def test_update_needs_an_existing_review(requirements, tmp_path, capsys):
+    assert run("update", tmp_path / "no.xlsx", requirements, tmp_path / "new.xlsx") == 2
+    assert "no.xlsx" in capsys.readouterr().err

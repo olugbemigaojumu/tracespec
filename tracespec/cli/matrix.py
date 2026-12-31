@@ -6,12 +6,11 @@ from pathlib import Path
 
 from tracespec.cli.common import (
     ALL_SUCCEEDED,
-    CannotStart,
     check_output,
     read_requirements,
+    read_review_file,
 )
 from tracespec.excel import save_workbook
-from tracespec.review import read_review
 from tracespec.trace import Coverage, Matrix, build_matrix
 from tracespec.trace.matrix_workbook import build_matrix_workbook
 
@@ -34,12 +33,7 @@ def add_command(commands: argparse._SubParsersAction) -> None:
 def run(args: argparse.Namespace) -> int:
     check_output(args.out, args.force, inputs=[args.file, args.requirements])
     requirements = read_requirements(args.requirements)
-    try:
-        reviewed = read_review(args.file)
-    except OSError as error:
-        raise CannotStart(f"cannot read {args.file}: {error}") from None
-
-    matrix = build_matrix(requirements, reviewed)
+    matrix = build_matrix(requirements, read_review_file(args.file))
     workbook = build_matrix_workbook(
         matrix, str(args.requirements), str(args.file), datetime.now(timezone.utc)
     )
@@ -58,9 +52,15 @@ def _show(matrix: Matrix) -> None:
             line += f" ({', '.join(row.requirement.id for row in rows)})"
         print(line)
 
-    if matrix.unfinished:
-        ids = ", ".join(test_case.id for test_case in matrix.unfinished)
-        print(f"Accepted test cases that contain TBD: {ids}")
+    for test_cases, meaning in (
+        (matrix.unfinished, "Accepted test cases that contain TBD"),
+        (matrix.outdated, "Accepted for an earlier version of the requirement"),
+        (matrix.unchecked, "Not checked for changes, no requirement text in the review"),
+    ):
+        if test_cases:
+            print(f"{meaning}: {', '.join(test_case.id for test_case in test_cases)}")
+    if matrix.outdated:
+        print("Use tracespec update to review the outdated test cases again.")
     for item in matrix.unknown:
         test_case = item.test_case
         print(f"Not counted: {test_case.id}, unknown requirement {test_case.requirement_id}")

@@ -188,18 +188,36 @@ test cases. A requirement is:
 | Coverage | Meaning |
 |---|---|
 | covered | At least one test case is accepted |
+| outdated | Test cases were accepted, but only for an earlier version of the requirement |
 | awaiting review | None is accepted yet, and at least one is still `draft` |
 | only rejected | Every test case was rejected |
 | not covered | There is no test case |
 
 Good to know:
 
-- Changes to the requirement title or description in the review workbook are
-  ignored. The requirements file is the source.
+- Do not edit the requirement title, description or ASIL in the review workbook.
+  They record what you reviewed, so an edit makes the test cases outdated.
 - An accepted test case that contains `TBD` counts as covered, but the matrix
   names it, because it cannot be run yet.
-- If a requirement changes after its test cases were accepted, it still shows as
-  covered. Review its test cases again.
+- Any change of wording makes a requirement `outdated`, even a corrected typo.
+  Only spaces and line breaks are ignored.
 - Generate all drafts before you export. New drafts cannot be added to a review
   that has begun.
 - `--force` replaces an existing workbook, including your review decisions.
+
+### When requirements change
+
+`matrix` compares the requirements file with the text you reviewed, and shows
+changed requirements as `outdated`. To review their test cases again:
+
+```powershell
+.venv\Scripts\tracespec update output/review.xlsx --requirements examples/bcm_requirements.csv --out output/review-2.xlsx
+```
+
+In the new workbook, all test cases of a changed requirement are `draft` again,
+also the rejected ones. The columns at the end show your previous status and the
+previous requirement. All other decisions are kept, and the original workbook is
+not changed. Review the drafts, then run `matrix` with the new workbook.
+
+`update` names new requirements but does not add drafts for them, and it clears
+any filter, so that no row to review stays hidden.

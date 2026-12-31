@@ -5,6 +5,7 @@ from pathlib import Path
 
 from tracespec.importers import load_requirements
 from tracespec.models import Requirement
+from tracespec.review import ReviewedTestCase, read_review
 
 ALL_SUCCEEDED = 0
 SOME_FAILED = 1
@@ -33,3 +34,18 @@ def read_requirements(path: Path) -> list[Requirement]:
     for warning in imported.warnings:
         print(f"Warning: {warning}", file=sys.stderr)
     return imported.requirements
+
+
+def read_review_file(path: Path) -> list[ReviewedTestCase]:
+    """Read a review workbook and say if its ASIL cannot be compared."""
+    try:
+        reviewed = read_review(path)
+    except OSError as error:
+        raise CannotStart(f"cannot read {path}: {error}") from None
+    if any(r.requirement_text and r.requirement_text.asil is None for r in reviewed):
+        print(
+            f"Warning: {path} has no column 'Requirement ASIL', so a changed ASIL "
+            "cannot be found",
+            file=sys.stderr,
+        )
+    return reviewed
