@@ -5,59 +5,13 @@ text rules, so it cannot make the same mistake, and it always gives the same
 answer. It warns; it never changes a draft.
 """
 
-import re
 from decimal import Decimal
 from enum import StrEnum
 
 from pydantic import BaseModel
 
 from tracespec.models import Requirement, TestCase
-
-UNITS = (
-    "µs", "ms", "s", "min", "h", "Hz", "kHz",
-    "mm", "cm", "m", "km", "km/h", "rpm",
-    "mA", "A", "mV", "V", "W", "N", "Nm", "bar", "kg", "lx", "°C", "%",
-)  # fmt: skip
-
-UNIT_WORDS = {
-    "millisecond": "ms",
-    "milliseconds": "ms",
-    "sec": "s",
-    "second": "s",
-    "seconds": "s",
-    "minute": "min",
-    "minutes": "min",
-    "hour": "h",
-    "hours": "h",
-    "volt": "V",
-    "volts": "V",
-    "amp": "A",
-    "amps": "A",
-    "ampere": "A",
-    "amperes": "A",
-    "newton": "N",
-    "newtons": "N",
-    "percent": "%",
-}
-
-# Names such as BCM-019 or TC-BCM-001-01. The first part leaves "9 V-16 V"
-# alone, where the letter is the unit of the number before it.
-_IDENTIFIER = re.compile(r"(?<!\d)(?<!\d )\b[A-Za-z]+[-_]?\d[\w-]*")
-
-# "2-200 ms" is a range, not "2" and "minus 200".
-_RANGE_DASH = re.compile(r"(?<=\d)\s*[-–]\s*(?=\d)")
-
-# Longest first, so that "ms" is not read as "m".
-_UNIT = "|".join(
-    re.escape(unit) for unit in sorted((*UNITS, *UNIT_WORDS), key=len, reverse=True)
-)
-_NUMBER = re.compile(
-    r"((?:(?<![\w%])[-−])?(?<![\w.])\d+(?:\.\d+)?)"  # -40 or 0.5
-    rf"(?:(?:[^\S\n]*|-)({_UNIT})(?![\w/]))?"  # an optional unit: "5 s", "5s", "5-second"
-)
-
-# A number and its unit; the unit is "" if there is none.
-Value = tuple[Decimal, str]
+from tracespec.numbers import Value, read_values
 
 
 class FindingKind(StrEnum):
@@ -75,18 +29,6 @@ class NumberFinding(BaseModel):
     @property
     def is_warning(self) -> bool:
         return self.kind is not FindingKind.TEST_POINT
-
-
-def read_values(text: str) -> list[Value]:
-    """Return each different value in the text, in order of appearance."""
-    text = _IDENTIFIER.sub(" ", text)
-    text = _RANGE_DASH.sub(" to ", text)
-    values = [
-        # Decimal, because 8.1 - 8 is not exactly 0.1 with float.
-        (Decimal(number.replace("−", "-")), UNIT_WORDS.get(unit, unit))
-        for number, unit in _NUMBER.findall(text)
-    ]
-    return list(dict.fromkeys(values))  # removes repeats and keeps the order
 
 
 def check_numbers(requirement: Requirement, test_case: TestCase) -> list[NumberFinding]:

@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from tracespec.cli import export, generate, matrix, update
+from tracespec.cli import check, export, generate, matrix, update
 from tracespec.cli.common import CANNOT_START, CannotStart
 from tracespec.excel import ExcelError
 from tracespec.importers import ImportFailed
@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="tracespec")
     commands = parser.add_subparsers(required=True, metavar="command")
-    for module in (generate, export, matrix, update):
+    for module in (check, generate, export, matrix, update):
         module.add_command(commands)
 
     args = parser.parse_args(argv)

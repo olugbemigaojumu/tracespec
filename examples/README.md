@@ -21,8 +21,8 @@ if the two differ.
 
 ## Deliberately weak requirements
 
-These are written badly on purpose, to exercise the quality checks planned for
-Milestone 4.
+These are written badly on purpose, to exercise the quality checks. A test
+makes sure that `tracespec check` finds problems in exactly these.
 
 | Id | Defect |
 |---|---|

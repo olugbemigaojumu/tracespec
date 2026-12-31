@@ -24,9 +24,9 @@ specs by hand and maintain trace links in spreadsheets or ALM tools
    simple local web UI, e.g. Streamlit; CLI is fine for the very first version).
 4. Traceability matrix: requirement -> accepted test cases, with coverage
    status (covered / not covered / only rejected drafts).
-5. Gap and quality check: flag requirements without tests, and use the LLM to
-   flag ambiguous or untestable requirements (vague words, missing values,
-   missing units or tolerances).
+5. Gap and quality check: flag requirements without tests, and use text rules (no
+   LLM) to flag ambiguous or untestable requirements (vague words, missing
+   values, missing units or tolerances).
 6. Export to Excel and CSV (later: ReqIF, Polarion/codebeamer formats).
 
 ## Out of scope for the MVP
@@ -91,6 +91,34 @@ The tests run offline.
 ```powershell
 .venv\Scripts\python -m pytest
 ```
+
+## Check the requirements first
+
+A vague requirement leads to a vague test. This finds requirements that are hard
+to test, before you generate anything. It uses text rules, not a language model.
+
+```powershell
+.venv\Scripts\tracespec check examples/bcm_requirements.csv --out output/findings.xlsx
+```
+
+`--out` is optional. It writes the findings to Excel, for example to send them to
+the author of the requirements.
+
+| Level | Finding | Example |
+|---|---|---|
+| problem | Vague words | "as fast as possible", "low vehicle speed" |
+| problem | Number without a unit | "below 11.8" |
+| problem | Open value | "within TBD ms" |
+| hint | Exact value without a tolerance | "retry after 10 s" |
+| hint | No value at all | "shall activate the rear wiper" |
+
+A hint is often acceptable, for example if your project defines general
+tolerances. Findings never stop the other commands.
+
+The rules work for English text and do not understand its meaning. They cannot
+find a contradiction, a missing condition, or a missing reaction time if the
+requirement contains another number. Some findings are false alarms: "mode 2" is
+reported as a number without a unit.
 
 ## Choose a language model
 
